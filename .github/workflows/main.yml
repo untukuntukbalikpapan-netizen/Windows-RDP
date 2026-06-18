@@ -1,0 +1,44 @@
+name: Windows-RDP
+
+on: 
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 360
+
+    steps:
+    - name: Download Ngrok
+      run: |
+        Invoke-WebRequest https://equinox.io -OutFile ngrok.zip
+        Expand-Archive ngrok.zip
+
+    - name: Authenticate Ngrok
+      run: |
+        .\ngrok\ngrok.exe authtoken ${{ secrets.NGROK_AUTH_TOKEN }}
+
+    - name: Enable Remote Desktop
+      run: |
+        Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
+        Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+        Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name "UserAuthentication" -Value 1
+
+    - name: Create Tunnel & Output Credentials
+      run: |
+        Start-Process .\ngrok\ngrok.exe -ArgumentList "tcp 3389"
+        Start-Sleep -Seconds 10
+        $Tunnel = Invoke-RestMethod -Uri http://127.0.0
+        $Address = $Tunnel.tunnels.public_url -replace "tcp://", ""
+        Write-Host "=========================================="
+        Write-Host "CONNECT TO YOUR RDP IP:"
+        Write-Host "$Address"
+        Write-Host "=========================================="
+        Write-Host "Username: runneradmin"
+        Write-Host "Password: Password123!"
+        Write-Host "=========================================="
+
+    - name: Keep Active For 6 Hours
+      run: |
+        Start-Sleep -Seconds 21600
+concurrency:
